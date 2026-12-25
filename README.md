@@ -1,9 +1,19 @@
-# Data analytics portfolio
+# Aimen’s data analytics portfolio
 
-I’m learning data analysis through projects that solve everyday problems with spreadsheets and data.
+I’m learning data analysis through practical projects. My current focus is cleaning spreadsheet data and checking the results with Python.
 
-## [Smart CSV Cleaner](smart-csv-cleaner/)
+## Projects
 
-I made this tool to clean up CSV files before opening them in Excel. You can check which rows repeat, fix inconsistent dates and review the changes before saving a copy. Everything runs in your browser, so your data stays on your device.
+| Project | What it does | Tools |
+| --- | --- | --- |
+| [Smart CSV Cleaner](smart-csv-cleaner/) | Reviews duplicate records and inconsistent dates before exporting to Excel. | JavaScript, Python, Playwright, openpyxl |
 
-[Download the cleaner](https://raw.githubusercontent.com/aimens-archive/data-analytics-portfolio/main/smart-csv-cleaner/Smart-CSV-Cleaner.html) or [try the sample walkthrough](smart-csv-cleaner/#try-it-with-sample-data).
+### Smart CSV Cleaner
+
+Two identical orders can be a mistake or two separate purchases. The cleaner flags repeated rows and lets you decide whether to remove them. You can also check ambiguous dates, compare the original and cleaned records, and download an audit report.
+
+[Try the sample walkthrough](smart-csv-cleaner/#try-it-with-sample-data) · [Download the offline app](https://raw.githubusercontent.com/aimens-archive/data-analytics-portfolio/main/smart-csv-cleaner/Smart-CSV-Cleaner.html) · [View the tests](smart-csv-cleaner/test_cleaner.py)
+
+## Feedback
+
+[Open an issue](https://github.com/aimens-archive/data-analytics-portfolio/issues/new) with a question, a suggestion or a small example that reproduces a problem. Please use fictional data.

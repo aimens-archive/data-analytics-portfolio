@@ -24,10 +24,11 @@ You can convert one date column at a time. Choose **Day first** or **Month first
 | Format | When to use it |
 | --- | --- |
 | CSV | Use this for another data tool. The file uses commas, UTF-8 with a BOM and CRLF line endings. |
-| Excel XML | Use this to keep leading zeros in IDs like `0001`. Excel opens every cell as text. You can convert numeric columns and save as XLSX in Excel. |
+| Excel (.xlsx) | Open a workbook with a frozen header and column filters. Cells are stored as text to preserve IDs like `0001`. Convert numeric columns in Excel before doing calculations. |
+| Excel XML | Choose this if your workflow requires the older SpreadsheetML 2003 format. |
 | Audit report | Use this JSON file to check the rules, counts, column names and affected record numbers. It counts duplicates and unresolved dates before removing rows. |
 
-Search only filters the preview. Both spreadsheet exports include every row you keep. The original file stays untouched.
+Search only filters the preview. All spreadsheet exports include every row you keep. The original file stays untouched.
 
 CSV formula protection adds an apostrophe to values that look like formulas. This changes the exported text and may not catch every formula a spreadsheet can interpret. Review files from unfamiliar sources before opening them. Keep reports private if the column names contain sensitive information.
 
@@ -42,13 +43,17 @@ Check the detected separator before you start. You can select a comma, tab, pipe
 You only need Python 3.10 or later if you want to run the tests. From this folder, run the following commands.
 
 ```sh
-python -m pip install playwright
+python -m pip install playwright openpyxl
 python -m playwright install chromium
 python test_cleaner.py
 ```
 
-The test exercises file import, invalid quoting, duplicate detection, date handling, search and all three downloads.
+The test exercises file import, invalid quoting, duplicate detection, date handling, search and all four downloads. It also saves screenshots of the import screen and sample data preview in `screenshots/`.
 
 ## Report a bug
 
 [Open an issue](https://github.com/aimens-archive/data-analytics-portfolio/issues/new) with a small fictional example, your expected output and your browser version. Please leave private data out of reports.
+
+## License
+
+[MIT](LICENSE)

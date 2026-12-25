@@ -282,7 +282,7 @@ footer {
         <small>Dates use YYYY-MM-DD. If a date can’t be interpreted, it stays as written.</small>
         <hr>
         <label><input type=checkbox checked id=guard>Protect against CSV formulas</label>
-        <small>Adds an apostrophe before text that looks like a formula. To keep the original text, choose Excel XML.</small>
+        <small>Adds an apostrophe before text that looks like a formula. To keep the original text, choose Excel.</small>
       </aside>
       <section class=panel>
         <div id=metrics aria-live=polite>
@@ -307,14 +307,15 @@ footer {
         <hr>
         <div class=bar>
           <button class=green id=csv>Save CSV</button>
-          <button id=excel>Excel XML</button>
+          <button id=excel>Excel (.xlsx)</button>
+          <button id=legacy>Excel XML</button>
           <button id=report>Audit report</button>
         </div>
-        <p><small>Search filters the preview only. Exports include every row you keep. Excel XML stores cells as text, including IDs with leading zeros.</small></p>
+        <p><small>Search filters the preview only. Exports include every row you keep. Excel stores cells as text, including IDs with leading zeros.</small></p>
       </section>
     </div>
   </section>
-  <footer>Smart CSV Cleaner · 1.0 · No accounts, tracking or uploads</footer>
+  <footer>Smart CSV Cleaner · 1.1 · No accounts, tracking or uploads</footer>
 </main>
 <script>
 'use strict';
@@ -413,7 +414,7 @@ function refresh(reset = false) {
   $('error').textContent = '';
   $('detail').textContent = '';
   $('warning').textContent = '';
-  for (const id of ['csv', 'excel', 'report']) $(id).disabled = true;
+  for (const id of ['csv', 'excel', 'legacy', 'report']) $(id).disabled = true;
   try {
     let d = $('sep').value || detect(source);
     if (d === 'tab') d = '\t';
@@ -513,7 +514,7 @@ function refresh(reset = false) {
     }[d] + ' · ' + width + ' columns', duplicates + ' duplicates found', renamed && renamed + ' headers changed', ragged && ragged + ' rows padded. Check column alignment', unresolved && unresolved + ' dates unresolved', guarded && guarded + ' CSV fields guarded', !on('guard') && 'Formula protection off'].filter(Boolean).join(' · ');
     valid = true;
     filterRows();
-    for (const id of ['csv', 'excel', 'report']) $(id).disabled = false;
+    for (const id of ['csv', 'excel', 'legacy', 'report']) $(id).disabled = false;
   } catch (e) {
     $('error').textContent = e.message;
     $('table').replaceChildren();
@@ -611,15 +612,97 @@ function output() {
   return [headers, ...data.filter(r => !r.reason).map(r => r.after)];
 }
 $('csv').onclick = () => save('\uFEFF' + output().map(r => r.map(x => '"' + protect(x).replaceAll('"', '""') + '"').join(',')).join('\r\n') + '\r\n', '-clean.csv', 'text/csv;charset=utf-8');
-$('excel').onclick = () => {
+// Store workbook parts without compression so exports work entirely offline.
+function workbookZip(files) {
+  const encoder = new TextEncoder();
+  const parts = [], directory = [];
+  let offset = 0;
+  const crcTable = Uint32Array.from({length: 256}, (_, n) => {
+    for (let i = 0; i < 8; i++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0);
+    return n;
+  });
+  const word = n => [n & 255, (n >>> 8) & 255];
+  const long = n => [...word(n), ...word(n >>> 16)];
+  for (const [path, text] of Object.entries(files)) {
+    const name = encoder.encode(path), bytes = encoder.encode(text);
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    const fields = [...word(20), ...long(0), ...word(0), ...word(33),
+      ...long(~crc), ...long(bytes.length), ...long(bytes.length), ...word(name.length), ...word(0)];
+    const header = Uint8Array.from([...long(0x04034b50), ...fields, ...name]);
+    parts.push(header, bytes);
+    directory.push(Uint8Array.from([...long(0x02014b50), ...word(20), ...fields,
+      ...long(0), ...word(0), ...long(0), ...long(offset), ...name]));
+    offset += header.length + bytes.length;
+  }
+  const size = directory.reduce((n, item) => n + item.length, 0);
+  const end = Uint8Array.from([...long(0x06054b50), ...long(0), ...word(directory.length),
+    ...word(directory.length), ...long(size), ...long(offset), ...word(0)]);
+  return new Blob([...parts, ...directory, end]);
+}
+
+function excelColumn(index) {
+  let name = '';
+  for (let n = index + 1; n; n = Math.floor((n - 1) / 26)) {
+    name = String.fromCharCode(65 + (n - 1) % 26) + name;
+  }
+  return name;
+}
+
+function makeWorkbook(rows) {
+  const ns = 'http://schemas.openxmlformats.org/';
+  const rel = ns + 'officeDocument/2006/relationships';
+  const sheetNS = ns + 'spreadsheetml/2006/main';
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const escape = s => s.replace(/_x[0-9a-f]{4}_/gi, token => '_x005F_' + token.slice(1))
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#13;');
+  const columns = rows[0].map((h, i) => {
+    const width = Math.min(52, Math.max(14, ...rows.slice(0, 100).map(r => r[i].length + 4)));
+    return `<col min="${i+1}" max="${i+1}" width="${width}" customWidth="1"/>`;
+  }).join('');
+  // Inline strings keep leading zeros and formula-looking values as text.
+  const body = rows.map((row, i) => {
+    const cells = row.map((value, j) => value === '' ? '' :
+      `<c r="${excelColumn(j)}${i+1}" t="inlineStr" s="${i ? 0 : 1}"><is><t xml:space="preserve">${escape(value)}</t></is></c>`).join('');
+    return `<row r="${i+1}">${cells}</row>`;
+  }).join('');
+  const relationships = items => `<Relationships xmlns="${ns}package/2006/relationships">` +
+    items.map(([type, target], i) => `<Relationship Id="rId${i+1}" Type="${rel}/${type}" Target="${target}"/>`).join('') + '</Relationships>';
+  return workbookZip({
+    '[Content_Types].xml': `<Types xmlns="${ns}package/2006/content-types">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>
+      <Override PartName="/xl/workbook.xml" ContentType="${mime}sheet.main+xml"/>
+      <Override PartName="/xl/styles.xml" ContentType="${mime}styles+xml"/>
+      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="${mime}worksheet+xml"/></Types>`,
+    '_rels/.rels': relationships([['officeDocument', 'xl/workbook.xml']]),
+    'xl/workbook.xml': `<workbook xmlns="${sheetNS}" xmlns:r="${rel}"><sheets><sheet name="Cleaned" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': relationships([['worksheet','worksheets/sheet1.xml'], ['styles','styles.xml']]),
+    'xl/styles.xml': `<styleSheet xmlns="${sheetNS}">
+      <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>
+      <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF116A55"/></patternFill></fill></fills>
+      <borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+      <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
+      <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${sheetNS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:${excelColumn(rows[0].length-1)}${rows.length}"/></worksheet>`
+  });
+}
+
+function exportExcel(legacy) {
   const rows = output();
   if (rows.some(r => r.some(x => x.length > 32767 || /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/.test(x)))) {
-    $('error').textContent = 'Some cells exceed Excel XML limits. Use CSV instead.';
+    $('error').textContent = 'Some cells exceed Excel limits. Use CSV instead.';
+    return;
+  }
+  if (!legacy) {
+    save(makeWorkbook(rows), '-clean.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     return;
   }
   const xml = x => x.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\r', '&#13;');
   save('<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Cleaned"><Table>' + rows.map(r => '<Row>' + r.map(x => '<Cell><Data ss:Type="String" xml:space="preserve">' + xml(x) + '</Data></Cell>').join('') + '</Row>').join('') + '</Table></Worksheet></Workbook>', '-clean.xml', 'application/xml');
-};
+}
+$('excel').onclick = () => exportExcel(false);
+$('legacy').onclick = () => exportExcel(true);
 $('report').onclick = () => save(JSON.stringify({
   stats,
   rules: Object.fromEntries([...$('controls').querySelectorAll('select,input')].map(x => [x.id, x.type === 'checkbox' ? x.checked : x.value])),
