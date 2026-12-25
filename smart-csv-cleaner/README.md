@@ -33,4 +33,6 @@ python test_cleaner.py
 
 The test exercises file import, invalid quoting, duplicate detection, date handling, search and all three downloads. Python is only needed for testing.
 
-Built with AI assistance. Feedback is welcome through GitHub issues. Include a small fictional example, your expected output and your browser version. Please leave private data out of reports.
+## Report a bug
+
+Open a GitHub issue. Include a small fictional example, your expected output and your browser version. Please leave private data out of reports.
