@@ -1,10 +1,12 @@
-"""Run with Python 3.10+ after installing playwright and its Chromium browser."""
+"""Check CSV imports, cleaning rules and downloads in Chromium with Playwright."""
+
 import csv
 import json
 import os
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as scratch:
@@ -39,9 +41,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as scratch:
         else:
             assert json.loads(path.read_text())["stats"]["removed"] == 2
     page.reload()
+
     def upload(body):
-        page.set_input_files("#file", {"name":"sample.csv", "mimeType":"text/csv", "buffer":body})
+        page.set_input_files("#file", {"name": "sample.csv", "mimeType": "text/csv", "buffer": body})
         page.wait_for_selector("#work")
+
     upload('A,A,,Ä\r\n"hello, ""you""","two\nlines",,café\r\n1,2'.encode("cp1252"))
     page.wait_for_function("valid")
     assert page.evaluate("headers") == ["A", "A_2", "column_3", "Ä"]
@@ -54,7 +58,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as scratch:
     page.reload()
     upload("01\t02\n03\t04".encode("utf-16"))
     page.uncheck("#head")
-    assert page.evaluate("output()[1]") == ["01","02"]
+    assert page.evaluate("output()[1]") == ["01", "02"]
     assert not errors, errors
     browser.close()
     print("Browser and export checks passed")
