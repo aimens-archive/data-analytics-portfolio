@@ -6,13 +6,15 @@ I’m learning data analysis through practical projects. My current focus is cle
 
 | Project | What it does | Tools |
 | --- | --- | --- |
-| [Smart CSV Cleaner](smart-csv-cleaner/) | Reviews duplicate records and inconsistent dates before exporting to Excel. | JavaScript, Python, Playwright, openpyxl |
+| [Smart CSV Cleaner](https://github.com/aimens-archive/smart-csv-cleaner) | Reviews duplicate records and inconsistent dates before exporting to Excel. | JavaScript, Python, Playwright, openpyxl |
 
 ### Smart CSV Cleaner
 
 Two identical orders can be a mistake or two separate purchases. The cleaner flags repeated rows and lets you decide whether to remove them. You can also check ambiguous dates, compare the original and cleaned records, and download an audit report.
 
-[Try the sample walkthrough](smart-csv-cleaner/#try-it-with-sample-data) · [Download the offline app](https://raw.githubusercontent.com/aimens-archive/data-analytics-portfolio/main/smart-csv-cleaner/Smart-CSV-Cleaner.html) · [View the tests](smart-csv-cleaner/test_cleaner.py)
+[Open the app](https://aimens-archive.github.io/smart-csv-cleaner/) · [View the repository](https://github.com/aimens-archive/smart-csv-cleaner) · [See the tests](https://github.com/aimens-archive/smart-csv-cleaner/actions/workflows/browser.yml)
+
+[![Smart CSV Cleaner showing duplicate orders and date corrections](https://raw.githubusercontent.com/aimens-archive/smart-csv-cleaner/main/screenshots/review.png)](https://aimens-archive.github.io/smart-csv-cleaner/)
 
 ## Feedback
 
